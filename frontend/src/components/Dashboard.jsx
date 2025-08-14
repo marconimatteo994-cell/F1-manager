@@ -4,10 +4,20 @@ import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Badge } from './ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Progress } from './ui/progress';
+import { Slider } from './ui/slider';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { F1_CIRCUITS_2025, F1_DRIVERS_2024, F1_TEAMS_2024 } from '../data/mock';
 
 const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
   const [activeTab, setActiveTab] = useState('finance');
+  const [carSetup, setCarSetup] = useState({
+    frontWing: 7,
+    rearWing: 9,
+    suspension: 'medium',
+    differential: 'balanced',
+    brakeBalance: 52,
+    tyreStrategy: 'medium-hard'
+  });
 
   const formatCurrency = (amount) => {
     return `€${(amount / 1000000).toFixed(1)}M`;
@@ -17,15 +27,16 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
     return F1_CIRCUITS_2025[gameState.currentRound - 1] || F1_CIRCUITS_2025[0];
   };
 
+  // Classifica con tutti a 0 punti all'inizio
   const mockChampionshipStandings = {
-    drivers: F1_DRIVERS_2024.slice(0, 10).map((driver, index) => ({
+    drivers: F1_DRIVERS_2024.slice(0, 20).map((driver, index) => ({
       ...driver,
-      points: Math.max(0, 400 - (index * 45) + Math.random() * 20),
+      points: 0, // Tutti a 0 punti
       position: index + 1
     })),
     constructors: F1_TEAMS_2024.slice(0, 10).map((team, index) => ({
       ...team,
-      points: Math.max(0, 600 - (index * 65) + Math.random() * 30),
+      points: 0, // Tutti a 0 punti
       position: index + 1
     }))
   };
@@ -101,8 +112,8 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
                       <CardTitle className="text-white">Classifica Piloti</CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <div className="space-y-2">
-                        {mockChampionshipStandings.drivers.slice(0, 5).map((driver) => (
+                      <div className="space-y-2 max-h-64 overflow-y-auto">
+                        {mockChampionshipStandings.drivers.slice(0, 10).map((driver) => (
                           <div key={driver.id} className="flex justify-between items-center">
                             <div className="flex items-center gap-2">
                               <Badge variant="outline" className="w-8 h-8 rounded-full flex items-center justify-center">
@@ -110,7 +121,7 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
                               </Badge>
                               <span className="text-white">{driver.name}</span>
                             </div>
-                            <span className="text-yellow-400 font-bold">{Math.round(driver.points)}</span>
+                            <span className="text-yellow-400 font-bold">{driver.points} pts</span>
                           </div>
                         ))}
                       </div>
@@ -122,8 +133,8 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
                       <CardTitle className="text-white">Classifica Costruttori</CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <div className="space-y-2">
-                        {mockChampionshipStandings.constructors.slice(0, 5).map((team) => (
+                      <div className="space-y-2 max-h-64 overflow-y-auto">
+                        {mockChampionshipStandings.constructors.slice(0, 10).map((team) => (
                           <div key={team.id} className="flex justify-between items-center">
                             <div className="flex items-center gap-2">
                               <Badge variant="outline" className="w-8 h-8 rounded-full flex items-center justify-center">
@@ -131,7 +142,7 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
                               </Badge>
                               <span className="text-white text-sm">{team.name}</span>
                             </div>
-                            <span className="text-blue-400 font-bold">{Math.round(team.points)}</span>
+                            <span className="text-blue-400 font-bold">{team.points} pts</span>
                           </div>
                         ))}
                       </div>
@@ -257,30 +268,89 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
               </CardContent>
             </Card>
 
+            {/* Assetto Modificabile */}
             <Card className="bg-black/40 backdrop-blur-lg border-yellow-500/30">
               <CardHeader>
-                <CardTitle className="text-white">Assetto</CardTitle>
+                <CardTitle className="text-white">🔧 Assetto (Modificabile)</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
                   <div className="flex justify-between mb-2">
                     <span className="text-gray-400">Ala Anteriore</span>
-                    <span className="text-white">7/15</span>
+                    <span className="text-white">{carSetup.frontWing}/15</span>
                   </div>
-                  <Progress value={47} className="h-2" />
+                  <Slider 
+                    value={[carSetup.frontWing]} 
+                    onValueChange={(value) => setCarSetup(prev => ({...prev, frontWing: value[0]}))}
+                    max={15} 
+                    min={1} 
+                    step={1} 
+                    className="h-2" 
+                  />
                 </div>
+                
                 <div>
                   <div className="flex justify-between mb-2">
                     <span className="text-gray-400">Ala Posteriore</span>
-                    <span className="text-white">9/15</span>
+                    <span className="text-white">{carSetup.rearWing}/15</span>
                   </div>
-                  <Progress value={60} className="h-2" />
+                  <Slider 
+                    value={[carSetup.rearWing]} 
+                    onValueChange={(value) => setCarSetup(prev => ({...prev, rearWing: value[0]}))}
+                    max={15} 
+                    min={1} 
+                    step={1} 
+                    className="h-2" 
+                  />
                 </div>
+
                 <div>
                   <div className="flex justify-between mb-2">
-                    <span className="text-gray-400">Sospensioni</span>
-                    <span className="text-white">Medium</span>
+                    <span className="text-gray-400">Bilanciamento Freni</span>
+                    <span className="text-white">{carSetup.brakeBalance}%</span>
                   </div>
+                  <Slider 
+                    value={[carSetup.brakeBalance]} 
+                    onValueChange={(value) => setCarSetup(prev => ({...prev, brakeBalance: value[0]}))}
+                    max={60} 
+                    min={45} 
+                    step={1} 
+                    className="h-2" 
+                  />
+                </div>
+                
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-gray-400">Sospensioni</span>
+                  </div>
+                  <Select onValueChange={(value) => setCarSetup(prev => ({...prev, suspension: value}))}>
+                    <SelectTrigger className="bg-black/20 border-gray-600 text-white">
+                      <SelectValue placeholder={carSetup.suspension} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="soft">Morbide</SelectItem>
+                      <SelectItem value="medium">Medie</SelectItem>
+                      <SelectItem value="hard">Rigide</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-gray-400">Strategia Gomme</span>
+                  </div>
+                  <Select onValueChange={(value) => setCarSetup(prev => ({...prev, tyreStrategy: value}))}>
+                    <SelectTrigger className="bg-black/20 border-gray-600 text-white">
+                      <SelectValue placeholder={carSetup.tyreStrategy} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="soft-medium">Soft → Medium</SelectItem>
+                      <SelectItem value="medium-hard">Medium → Hard</SelectItem>
+                      <SelectItem value="hard-medium">Hard → Medium</SelectItem>
+                      <SelectItem value="one-stop">Una sosta</SelectItem>
+                      <SelectItem value="two-stop">Due soste</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </CardContent>
             </Card>

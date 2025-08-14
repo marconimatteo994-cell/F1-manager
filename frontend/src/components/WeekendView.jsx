@@ -11,7 +11,6 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
   const [sessionResults, setSessionResults] = useState({});
   const [isSessionRunning, setIsSessionRunning] = useState(false);
   const [sessionProgress, setSessionProgress] = useState(0);
-  const [currentDriverSectors, setCurrentDriverSectors] = useState({});
   const [liveSessionData, setLiveSessionData] = useState([]);
 
   const currentCircuit = F1_CIRCUITS_2025[gameState.currentRound - 1] || F1_CIRCUITS_2025[0];
@@ -41,12 +40,26 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
   const runSession = async (sessionId) => {
     setIsSessionRunning(true);
     setSessionProgress(0);
-    setCurrentDriverSectors({});
     setLiveSessionData([]);
     
-    // Inizializza i piloti
-    const drivers = [...F1_DRIVERS_2024].sort(() => Math.random() - 0.5);
-    const initialData = drivers.map((driver, index) => ({
+    // Determina quanti piloti partecipano
+    let participatingDrivers = [...F1_DRIVERS_2024];
+    
+    // Sistema qualifiche: elimina piloti nelle varie fasi
+    if (sessionId === 'q2' && sessionResults['q1']) {
+      // Q2: Solo i primi 15 di Q1
+      participatingDrivers = sessionResults['q1'].slice(0, 15).map(result => 
+        F1_DRIVERS_2024.find(d => d.name === result.driver)
+      );
+    } else if (sessionId === 'q3' && sessionResults['q2']) {
+      // Q3: Solo i primi 10 di Q2
+      participatingDrivers = sessionResults['q2'].slice(0, 10).map(result => 
+        F1_DRIVERS_2024.find(d => d.name === result.driver)
+      );
+    }
+    
+    // Inizializza i piloti con settori fissi (non cambiano più una volta assegnati)
+    const initialData = participatingDrivers.map((driver, index) => ({
       position: index + 1,
       driver: driver.name,
       team: driver.team,
@@ -55,6 +68,9 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
       sector1: null,
       sector2: null,
       sector3: null,
+      sector1Color: generateSectorColor(), // Colore fisso per settore 1
+      sector2Color: generateSectorColor(), // Colore fisso per settore 2  
+      sector3Color: generateSectorColor(), // Colore fisso per settore 3
       currentSector: 0, // 0=non iniziato, 1=settore1, 2=settore2, 3=settore3, 4=completato
       isRunning: false
     }));
@@ -92,19 +108,22 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
       
       let newDriver = { ...driver };
       
-      if (adjustedProgress > 0.15 && !newDriver.sector1 && newDriver.currentSector < 1) {
-        newDriver.sector1 = generateSectorColor();
+      // Settore 1: si accende al 25% e mantiene il colore fisso
+      if (adjustedProgress > 0.25 && !newDriver.sector1 && newDriver.currentSector < 1) {
+        newDriver.sector1 = newDriver.sector1Color; // Usa il colore pre-assegnato
         newDriver.currentSector = 1;
         newDriver.isRunning = true;
       }
       
-      if (adjustedProgress > 0.5 && !newDriver.sector2 && newDriver.currentSector < 2) {
-        newDriver.sector2 = generateSectorColor();
+      // Settore 2: si accende al 60% e mantiene il colore fisso
+      if (adjustedProgress > 0.6 && !newDriver.sector2 && newDriver.currentSector < 2) {
+        newDriver.sector2 = newDriver.sector2Color; // Usa il colore pre-assegnato
         newDriver.currentSector = 2;
       }
       
+      // Settore 3: si accende al 85% e mantiene il colore fisso
       if (adjustedProgress > 0.85 && !newDriver.sector3 && newDriver.currentSector < 3) {
-        newDriver.sector3 = generateSectorColor();
+        newDriver.sector3 = newDriver.sector3Color; // Usa il colore pre-assegnato
         newDriver.currentSector = 3;
         // Genera tempo giro completo
         const baseTime = 90000 + Math.random() * 5000;
@@ -132,13 +151,13 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
 
   const generateSectorColor = () => {
     const rand = Math.random();
-    if (rand > 0.7) return 'purple'; // Migliore tempo
-    if (rand > 0.4) return 'green';  // Tempo personale
-    return 'yellow'; // Peggioramento
+    if (rand > 0.7) return 'purple'; // 30% probabilità
+    if (rand > 0.4) return 'green';  // 30% probabilità  
+    return 'yellow'; // 40% probabilità
   };
 
   const generateFinalResults = (sessionId, liveData) => {
-    return liveData.map(driver => ({
+    const finalResults = liveData.map(driver => ({
       ...driver,
       sector1: driver.sector1 || 'gray',
       sector2: driver.sector2 || 'gray',
@@ -147,8 +166,19 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
     })).sort((a, b) => a.lapTime - b.lapTime).map((driver, index) => ({
       ...driver,
       position: index + 1,
-      gap: index === 0 ? 0 : driver.lapTime - liveData[0].lapTime
+      gap: index === 0 ? 0 : driver.lapTime - liveData[0]?.lapTime || 0
     }));
+
+    // Aggiungi messaggi speciali per le qualifiche
+    if (sessionId === 'q1') {
+      console.log('🏁 Q1 COMPLETATO: Eliminati ultimi 5 piloti');
+    } else if (sessionId === 'q2') {
+      console.log('🏁 Q2 COMPLETATO: Eliminati altri 5 piloti');
+    } else if (sessionId === 'q3') {
+      console.log(`🏆 POLE POSITION: ${finalResults[0]?.driver}!`);
+    }
+
+    return finalResults;
   };
 
   const formatTime = (ms) => {
@@ -177,6 +207,14 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
 
   const currentSessionData = sessions.find(s => s.id === currentSession);
   const displayData = isSessionRunning ? liveSessionData : (sessionResults[currentSession] || []);
+
+  // Determina messaggi speciali per qualifiche
+  const getQualifyingMessage = () => {
+    if (currentSession === 'q1') return '⚠️ I ultimi 5 piloti saranno eliminati';
+    if (currentSession === 'q2') return '⚠️ I ultimi 5 piloti saranno eliminati';  
+    if (currentSession === 'q3') return '🏆 Si assegna la POLE POSITION';
+    return null;
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6">
@@ -215,6 +253,13 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                      currentSession === 'race' ? `${currentSessionData?.duration} giri` :
                      `${currentSessionData?.duration} minuti`}
                   </p>
+                  
+                  {/* Messaggio qualifiche */}
+                  {getQualifyingMessage() && (
+                    <div className="mt-2 p-2 bg-yellow-600/20 border border-yellow-500/40 rounded">
+                      <p className="text-yellow-300 text-sm font-bold">{getQualifyingMessage()}</p>
+                    </div>
+                  )}
                 </div>
 
                 {isSessionRunning && (
@@ -288,6 +333,10 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                   {isSessionRunning && (
                     <Badge variant="destructive" className="animate-pulse text-base px-3 py-1">🔴 LIVE</Badge>
                   )}
+                  {/* Mostra POLE per Q3 completato */}
+                  {currentSession === 'q3' && sessionResults['q3'] && !isSessionRunning && (
+                    <Badge className="bg-gold text-black font-bold">🏆 POLE: {sessionResults['q3'][0]?.driver}</Badge>
+                  )}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -298,13 +347,21 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                   </div>
                 ) : (
                   <div className="space-y-3 max-h-96 overflow-y-auto">
-                    {displayData.map((result) => (
+                    {displayData.map((result, index) => (
                       <div
                         key={result.driver}
                         className={`flex items-center justify-between p-4 rounded-lg border transition-all ${
                           [gameState.playerTeam?.driver1?.name, gameState.playerTeam?.driver2?.name].includes(result.driver)
                             ? 'border-blue-400 bg-blue-900/30 shadow-lg'
                             : 'border-gray-600 bg-gray-800/40'
+                        } ${
+                          // Evidenzia piloti eliminati nelle qualifiche
+                          ((currentSession === 'q1' || currentSession === 'q2') && index >= displayData.length - 5) ||
+                          (currentSession === 'q3' && index === 0) // Pole position
+                            ? (currentSession === 'q3' && index === 0 
+                                ? 'border-yellow-400 bg-yellow-900/20' 
+                                : 'border-red-400 bg-red-900/20')
+                            : ''
                         }`}
                       >
                         <div className="flex items-center gap-4">
@@ -317,11 +374,18 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                             {result.isRunning && (
                               <Badge variant="destructive" className="mt-1 text-xs animate-pulse">IN PISTA</Badge>
                             )}
+                            {/* Indicatori speciali */}
+                            {currentSession === 'q3' && index === 0 && !isSessionRunning && (
+                              <Badge className="mt-1 bg-yellow-500 text-black font-bold">🏆 POLE</Badge>
+                            )}
+                            {((currentSession === 'q1' || currentSession === 'q2') && index >= displayData.length - 5) && !isSessionRunning && (
+                              <Badge variant="destructive" className="mt-1">❌ ELIMINATO</Badge>
+                            )}
                           </div>
                         </div>
                         
                         <div className="flex items-center gap-6">
-                          {/* Settori più grandi e realistici */}
+                          {/* Settori - colori fissi una volta assegnati */}
                           <div className="flex gap-2">
                             <div className={`w-6 h-6 rounded ${getSectorColor(result.sector1)} border-2 border-white/20 ${
                               result.currentSector === 1 && result.isRunning ? 'animate-pulse' : ''
