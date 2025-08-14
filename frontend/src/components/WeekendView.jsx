@@ -7,10 +7,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { F1_CIRCUITS_2025, F1_DRIVERS_2024 } from '../data/mock';
 
 const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
-  const [currentSession, setCurrentSession] = useState('fp1'); // fp1, fp2, fp3, q1, q2, q3, race
+  const [currentSession, setCurrentSession] = useState('fp1');
   const [sessionResults, setSessionResults] = useState({});
   const [isSessionRunning, setIsSessionRunning] = useState(false);
   const [sessionProgress, setSessionProgress] = useState(0);
+  const [currentDriverSectors, setCurrentDriverSectors] = useState({});
+  const [liveSessionData, setLiveSessionData] = useState([]);
 
   const currentCircuit = F1_CIRCUITS_2025[gameState.currentRound - 1] || F1_CIRCUITS_2025[0];
   const isSprintWeekend = [2, 5, 8, 11, 14, 17, 20, 23].includes(gameState.currentRound);
@@ -39,40 +41,118 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
   const runSession = async (sessionId) => {
     setIsSessionRunning(true);
     setSessionProgress(0);
+    setCurrentDriverSectors({});
+    setLiveSessionData([]);
     
-    // Simula progressione sessione
-    for (let i = 0; i <= 100; i += 10) {
-      setSessionProgress(i);
-      await new Promise(resolve => setTimeout(resolve, 300));
+    // Inizializza i piloti
+    const drivers = [...F1_DRIVERS_2024].sort(() => Math.random() - 0.5);
+    const initialData = drivers.map((driver, index) => ({
+      position: index + 1,
+      driver: driver.name,
+      team: driver.team,
+      lapTime: null,
+      gap: 0,
+      sector1: null,
+      sector2: null,
+      sector3: null,
+      currentSector: 0, // 0=non iniziato, 1=settore1, 2=settore2, 3=settore3, 4=completato
+      isRunning: false
+    }));
+    
+    setLiveSessionData(initialData);
+
+    // Simulazione realistica di 2 minuti
+    const totalTime = 120000; // 2 minuti in milliseconds
+    const updateInterval = 200; // Aggiorna ogni 200ms
+    const totalUpdates = totalTime / updateInterval;
+
+    for (let i = 0; i <= totalUpdates; i++) {
+      const progress = (i / totalUpdates) * 100;
+      setSessionProgress(progress);
+      
+      // Simula progressione piloti attraverso i settori
+      if (i % 5 === 0) { // Ogni secondo circa
+        updateDriverSectors(initialData, i, totalUpdates);
+      }
+      
+      await new Promise(resolve => setTimeout(resolve, updateInterval));
     }
 
-    // Genera risultati mock
-    const results = generateSessionResults(sessionId);
+    // Genera risultati finali
+    const results = generateFinalResults(sessionId, initialData);
     setSessionResults(prev => ({ ...prev, [sessionId]: results }));
     setIsSessionRunning(false);
   };
 
-  const generateSessionResults = (sessionId) => {
-    const drivers = [...F1_DRIVERS_2024].sort(() => Math.random() - 0.5);
-    
-    return drivers.map((driver, index) => {
-      const baseTime = 90000 + Math.random() * 5000; // Tempo base in ms
-      const lapTime = baseTime + (index * 100) + Math.random() * 500;
+  const updateDriverSectors = (drivers, currentUpdate, totalUpdates) => {
+    const updatedData = drivers.map(driver => {
+      const progressFactor = currentUpdate / totalUpdates;
+      const driverSpeed = 0.8 + Math.random() * 0.4; // Velocità variabile per pilota
+      const adjustedProgress = progressFactor * driverSpeed;
       
-      return {
-        position: index + 1,
-        driver: driver.name,
-        team: driver.team,
-        lapTime: lapTime,
-        gap: index === 0 ? 0 : lapTime - (baseTime + Math.random() * 200),
-        sector1: Math.random() > 0.3 ? 'green' : Math.random() > 0.6 ? 'yellow' : 'purple',
-        sector2: Math.random() > 0.3 ? 'green' : Math.random() > 0.6 ? 'yellow' : 'purple',
-        sector3: Math.random() > 0.3 ? 'green' : Math.random() > 0.6 ? 'yellow' : 'purple'
-      };
+      let newDriver = { ...driver };
+      
+      if (adjustedProgress > 0.15 && !newDriver.sector1 && newDriver.currentSector < 1) {
+        newDriver.sector1 = generateSectorColor();
+        newDriver.currentSector = 1;
+        newDriver.isRunning = true;
+      }
+      
+      if (adjustedProgress > 0.5 && !newDriver.sector2 && newDriver.currentSector < 2) {
+        newDriver.sector2 = generateSectorColor();
+        newDriver.currentSector = 2;
+      }
+      
+      if (adjustedProgress > 0.85 && !newDriver.sector3 && newDriver.currentSector < 3) {
+        newDriver.sector3 = generateSectorColor();
+        newDriver.currentSector = 3;
+        // Genera tempo giro completo
+        const baseTime = 90000 + Math.random() * 5000;
+        newDriver.lapTime = baseTime + (Math.random() * 2000);
+        newDriver.isRunning = false;
+      }
+      
+      return newDriver;
     });
+    
+    // Ordina per tempo giro (i piloti senza tempo vanno in fondo)
+    const sortedData = updatedData.sort((a, b) => {
+      if (!a.lapTime && !b.lapTime) return 0;
+      if (!a.lapTime) return 1;
+      if (!b.lapTime) return -1;
+      return a.lapTime - b.lapTime;
+    }).map((driver, index) => ({
+      ...driver,
+      position: index + 1,
+      gap: index === 0 || !driver.lapTime ? 0 : driver.lapTime - updatedData.find(d => d.lapTime)?.lapTime || 0
+    }));
+    
+    setLiveSessionData(sortedData);
+  };
+
+  const generateSectorColor = () => {
+    const rand = Math.random();
+    if (rand > 0.7) return 'purple'; // Migliore tempo
+    if (rand > 0.4) return 'green';  // Tempo personale
+    return 'yellow'; // Peggioramento
+  };
+
+  const generateFinalResults = (sessionId, liveData) => {
+    return liveData.map(driver => ({
+      ...driver,
+      sector1: driver.sector1 || 'gray',
+      sector2: driver.sector2 || 'gray',
+      sector3: driver.sector3 || 'gray',
+      lapTime: driver.lapTime || 95000 + Math.random() * 5000
+    })).sort((a, b) => a.lapTime - b.lapTime).map((driver, index) => ({
+      ...driver,
+      position: index + 1,
+      gap: index === 0 ? 0 : driver.lapTime - liveData[0].lapTime
+    }));
   };
 
   const formatTime = (ms) => {
+    if (!ms) return '--:--.---';
     const minutes = Math.floor(ms / 60000);
     const seconds = Math.floor((ms % 60000) / 1000);
     const milliseconds = ms % 1000;
@@ -81,21 +161,22 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
 
   const formatGap = (gap) => {
     if (gap === 0) return '-';
-    if (gap < 1000) return `+0.${gap.toString().padStart(3, '0')}`;
+    if (gap < 1000) return `+0.${Math.round(gap).toString().padStart(3, '0')}`;
     return `+${(gap / 1000).toFixed(3)}`;
   };
 
   const getSectorColor = (sector) => {
     switch (sector) {
-      case 'green': return 'text-green-400';
-      case 'yellow': return 'text-yellow-400';
-      case 'purple': return 'text-purple-400';
-      default: return 'text-white';
+      case 'green': return 'bg-green-500';
+      case 'yellow': return 'bg-yellow-500';
+      case 'purple': return 'bg-purple-500';
+      case 'gray': return 'bg-gray-500';
+      default: return 'bg-gray-700';
     }
   };
 
   const currentSessionData = sessions.find(s => s.id === currentSession);
-  const currentResults = sessionResults[currentSession] || [];
+  const displayData = isSessionRunning ? liveSessionData : (sessionResults[currentSession] || []);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6">
@@ -106,14 +187,14 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
             <Button
               onClick={onBackToDashboard}
               variant="outline"
-              className="mb-4"
+              className="mb-4 text-white border-white/20 hover:bg-white/10"
             >
               ← Torna alla Dashboard
             </Button>
-            <h1 className="text-3xl font-bold text-white">{currentCircuit.name}</h1>
-            <p className="text-gray-400">{currentCircuit.country} • Round {gameState.currentRound}/24</p>
+            <h1 className="text-4xl font-bold text-white mb-2">{currentCircuit.name}</h1>
+            <p className="text-gray-300 text-lg">{currentCircuit.country} • Round {gameState.currentRound}/24</p>
             {isSprintWeekend && (
-              <Badge variant="destructive" className="mt-2">Weekend Sprint</Badge>
+              <Badge variant="destructive" className="mt-2 text-lg px-3 py-1">Weekend Sprint</Badge>
             )}
           </div>
         </div>
@@ -121,14 +202,14 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Session Control */}
           <div className="lg:col-span-1 space-y-6">
-            <Card className="bg-black/40 backdrop-blur-lg border-red-500/30">
+            <Card className="bg-black/60 backdrop-blur-lg border-red-500/40">
               <CardHeader>
-                <CardTitle className="text-white">Controllo Sessione</CardTitle>
+                <CardTitle className="text-white text-xl">Controllo Sessione</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <h3 className="text-lg font-bold text-white mb-2">{currentSessionData?.name}</h3>
-                  <p className="text-gray-400 text-sm">
+                  <h3 className="text-2xl font-bold text-white mb-2">{currentSessionData?.name}</h3>
+                  <p className="text-gray-300 text-base">
                     {currentSession.includes('fp') ? `${currentSessionData?.duration} minuti` : 
                      currentSession.includes('q') ? `${currentSessionData?.duration} minuti` :
                      currentSession === 'race' ? `${currentSessionData?.duration} giri` :
@@ -139,36 +220,41 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                 {isSessionRunning && (
                   <div className="space-y-2">
                     <div className="flex justify-between">
-                      <span className="text-gray-400">Progresso</span>
-                      <span className="text-white">{sessionProgress}%</span>
+                      <span className="text-gray-300 text-lg">Progresso</span>
+                      <span className="text-white text-lg font-bold">{Math.round(sessionProgress)}%</span>
                     </div>
-                    <Progress value={sessionProgress} className="h-2" />
+                    <Progress value={sessionProgress} className="h-3" />
+                    <div className="text-center">
+                      <Badge variant="destructive" className="animate-pulse text-lg px-4 py-2">
+                        🔴 SESSIONE LIVE
+                      </Badge>
+                    </div>
                   </div>
                 )}
 
                 <Button
                   onClick={() => runSession(currentSession)}
                   disabled={isSessionRunning}
-                  className="w-full bg-green-600 hover:bg-green-700"
+                  className="w-full bg-green-600 hover:bg-green-700 text-lg py-3"
                 >
-                  {isSessionRunning ? 'Sessione in corso...' : 'Avvia Sessione'}
+                  {isSessionRunning ? '⏱️ Sessione in corso...' : '🚀 Avvia Sessione'}
                 </Button>
 
                 {currentSession === 'race' && (
                   <Button
                     onClick={onNavigateToRace}
-                    className="w-full bg-red-600 hover:bg-red-700"
+                    className="w-full bg-red-600 hover:bg-red-700 text-lg py-3"
                   >
-                    Vai alla Gara Live
+                    🏁 Vai alla Gara Live
                   </Button>
                 )}
               </CardContent>
             </Card>
 
             {/* Session Navigation */}
-            <Card className="bg-black/40 backdrop-blur-lg border-blue-500/30">
+            <Card className="bg-black/60 backdrop-blur-lg border-blue-500/40">
               <CardHeader>
-                <CardTitle className="text-white">Sessioni Weekend</CardTitle>
+                <CardTitle className="text-white text-xl">Sessioni Weekend</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
@@ -177,13 +263,13 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                       key={session.id}
                       onClick={() => setCurrentSession(session.id)}
                       variant={currentSession === session.id ? "default" : "outline"}
-                      className="w-full justify-start"
+                      className="w-full justify-start text-left py-3 text-base"
                       disabled={session.id === 'race' && !sessionResults['q3']}
                     >
                       <div className="flex items-center justify-between w-full">
-                        <span>{session.name}</span>
+                        <span className="font-medium">{session.name}</span>
                         {sessionResults[session.id] && (
-                          <Badge variant="secondary" className="ml-2">✓</Badge>
+                          <Badge variant="secondary" className="ml-2">✅</Badge>
                         )}
                       </div>
                     </Button>
@@ -195,64 +281,61 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
 
           {/* Results */}
           <div className="lg:col-span-2">
-            <Card className="bg-black/40 backdrop-blur-lg border-yellow-500/30">
+            <Card className="bg-black/60 backdrop-blur-lg border-yellow-500/40">
               <CardHeader>
-                <CardTitle className="text-white flex items-center gap-2">
-                  Risultati - {currentSessionData?.name}
+                <CardTitle className="text-white text-xl flex items-center gap-3">
+                  📊 Risultati - {currentSessionData?.name}
                   {isSessionRunning && (
-                    <Badge variant="destructive" className="animate-pulse">LIVE</Badge>
+                    <Badge variant="destructive" className="animate-pulse text-base px-3 py-1">🔴 LIVE</Badge>
                   )}
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                {currentResults.length === 0 ? (
-                  <div className="text-center py-8">
-                    <p className="text-gray-400">Nessun risultato disponibile</p>
-                    <p className="text-gray-500 text-sm">Avvia la sessione per vedere i risultati</p>
+                {displayData.length === 0 ? (
+                  <div className="text-center py-12">
+                    <p className="text-gray-300 text-xl">Nessun risultato disponibile</p>
+                    <p className="text-gray-400 text-base mt-2">Avvia la sessione per vedere i risultati</p>
                   </div>
                 ) : (
-                  <div className="space-y-2 max-h-96 overflow-y-auto">
-                    {currentResults.map((result) => (
+                  <div className="space-y-3 max-h-96 overflow-y-auto">
+                    {displayData.map((result) => (
                       <div
-                        key={result.position}
-                        className={`flex items-center justify-between p-3 rounded bg-gray-800/40 ${
+                        key={result.driver}
+                        className={`flex items-center justify-between p-4 rounded-lg border transition-all ${
                           [gameState.playerTeam?.driver1?.name, gameState.playerTeam?.driver2?.name].includes(result.driver)
-                            ? 'border border-blue-500/50 bg-blue-900/20'
-                            : ''
+                            ? 'border-blue-400 bg-blue-900/30 shadow-lg'
+                            : 'border-gray-600 bg-gray-800/40'
                         }`}
                       >
                         <div className="flex items-center gap-4">
-                          <Badge variant="outline" className="w-8 h-8 rounded-full flex items-center justify-center">
+                          <Badge variant="outline" className="w-10 h-10 rounded-full flex items-center justify-center text-lg font-bold">
                             {result.position}
                           </Badge>
                           <div>
-                            <div className="text-white font-medium">{result.driver}</div>
-                            <div className="text-gray-400 text-sm">{result.team}</div>
+                            <div className="text-white font-bold text-lg">{result.driver}</div>
+                            <div className="text-gray-300 text-sm">{result.team}</div>
+                            {result.isRunning && (
+                              <Badge variant="destructive" className="mt-1 text-xs animate-pulse">IN PISTA</Badge>
+                            )}
                           </div>
                         </div>
                         
-                        <div className="flex items-center gap-4">
-                          {/* Settori */}
-                          <div className="flex gap-1">
-                            <div className={`w-3 h-3 rounded ${
-                              result.sector1 === 'green' ? 'bg-green-400' :
-                              result.sector1 === 'yellow' ? 'bg-yellow-400' :
-                              result.sector1 === 'purple' ? 'bg-purple-400' : 'bg-gray-400'
+                        <div className="flex items-center gap-6">
+                          {/* Settori più grandi e realistici */}
+                          <div className="flex gap-2">
+                            <div className={`w-6 h-6 rounded ${getSectorColor(result.sector1)} border-2 border-white/20 ${
+                              result.currentSector === 1 && result.isRunning ? 'animate-pulse' : ''
                             }`}></div>
-                            <div className={`w-3 h-3 rounded ${
-                              result.sector2 === 'green' ? 'bg-green-400' :
-                              result.sector2 === 'yellow' ? 'bg-yellow-400' :
-                              result.sector2 === 'purple' ? 'bg-purple-400' : 'bg-gray-400'
+                            <div className={`w-6 h-6 rounded ${getSectorColor(result.sector2)} border-2 border-white/20 ${
+                              result.currentSector === 2 && result.isRunning ? 'animate-pulse' : ''
                             }`}></div>
-                            <div className={`w-3 h-3 rounded ${
-                              result.sector3 === 'green' ? 'bg-green-400' :
-                              result.sector3 === 'yellow' ? 'bg-yellow-400' :
-                              result.sector3 === 'purple' ? 'bg-purple-400' : 'bg-gray-400'
+                            <div className={`w-6 h-6 rounded ${getSectorColor(result.sector3)} border-2 border-white/20 ${
+                              result.currentSector === 3 && result.isRunning ? 'animate-pulse' : ''
                             }`}></div>
                           </div>
                           
                           <div className="text-right">
-                            <div className="text-white font-mono">{formatTime(result.lapTime)}</div>
+                            <div className="text-white font-mono text-lg font-bold">{formatTime(result.lapTime)}</div>
                             <div className="text-gray-400 text-sm font-mono">{formatGap(result.gap)}</div>
                           </div>
                         </div>

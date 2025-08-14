@@ -18,8 +18,6 @@ const TeamCreation = ({ onTeamCreated, initialBudget }) => {
     driver2: null
   });
 
-  const [currentBudget, setCurrentBudget] = useState(initialBudget);
-
   const calculateSpentBudget = () => {
     let spent = 0;
     if (teamData.sponsor) spent += teamData.sponsor.budget;
@@ -72,28 +70,28 @@ const TeamCreation = ({ onTeamCreated, initialBudget }) => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6">
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-2xl mx-auto space-y-6">
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-white mb-2">Crea il Tuo Team</h1>
-          <p className="text-gray-400">Costruisci la tua scuderia da zero con un budget limitato</p>
+          <p className="text-gray-300">Costruisci la tua scuderia da zero con un budget limitato</p>
         </div>
 
         {/* Budget Display */}
-        <Card className="bg-black/40 backdrop-blur-lg border-red-500/30">
+        <Card className="bg-black/60 backdrop-blur-lg border-red-500/40">
           <CardContent className="p-6">
-            <div className="flex justify-between items-center">
+            <div className="grid grid-cols-3 gap-4 text-center">
               <div>
-                <Label className="text-gray-300">Budget Iniziale</Label>
-                <div className="text-2xl font-bold text-green-400">{formatCurrency(initialBudget)}</div>
+                <Label className="text-gray-300 text-sm">Budget Iniziale</Label>
+                <div className="text-xl font-bold text-green-400">{formatCurrency(initialBudget)}</div>
               </div>
               <div>
-                <Label className="text-gray-300">Speso</Label>
-                <div className="text-2xl font-bold text-red-400">{formatCurrency(calculateSpentBudget())}</div>
+                <Label className="text-gray-300 text-sm">Speso</Label>
+                <div className="text-xl font-bold text-red-400">{formatCurrency(calculateSpentBudget())}</div>
               </div>
               <div>
-                <Label className="text-gray-300">Rimanente</Label>
-                <div className={`text-2xl font-bold ${remainingBudget >= 0 ? 'text-green-400' : 'text-red-500'}`}>
+                <Label className="text-gray-300 text-sm">Rimanente</Label>
+                <div className={`text-xl font-bold ${remainingBudget >= 0 ? 'text-green-400' : 'text-red-500'}`}>
                   {formatCurrency(remainingBudget)}
                 </div>
               </div>
@@ -101,134 +99,167 @@ const TeamCreation = ({ onTeamCreated, initialBudget }) => {
           </CardContent>
         </Card>
 
-        <div className="grid md:grid-cols-2 gap-6">
-          {/* Team Info */}
-          <Card className="bg-black/40 backdrop-blur-lg border-blue-500/30">
-            <CardHeader>
-              <CardTitle className="text-white">Informazioni Team</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label className="text-gray-300">Nome Team</Label>
-                <Input
-                  value={teamData.name}
-                  onChange={(e) => setTeamData(prev => ({ ...prev, name: e.target.value }))}
-                  placeholder="Inserisci nome team..."
-                  className="bg-black/20 border-gray-600 text-white"
-                />
-              </div>
-              
-              <div>
-                <Label className="text-gray-300">Academy</Label>
-                <Input
-                  value={teamData.academy}
-                  onChange={(e) => setTeamData(prev => ({ ...prev, academy: e.target.value }))}
-                  placeholder="Nome dell'academy..."
-                  className="bg-black/20 border-gray-600 text-white"
-                />
-              </div>
-
-              <div>
-                <Label className="text-gray-300">Sponsor Principale</Label>
-                <Select onValueChange={handleSponsorSelect}>
-                  <SelectTrigger className="bg-black/20 border-gray-600 text-white">
-                    <SelectValue placeholder="Seleziona sponsor..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SPONSORS_AVAILABLE.map(sponsor => (
-                      <SelectItem key={sponsor.name} value={sponsor.name}>
-                        <div className="flex justify-between items-center w-full">
-                          <span>{sponsor.name}</span>
-                          <Badge variant="outline" className="ml-2">
-                            +{formatCurrency(sponsor.budget)}
-                          </Badge>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label className="text-gray-300">Team Principal</Label>
-                <Select onValueChange={handleTeamPrincipalSelect}>
-                  <SelectTrigger className="bg-black/20 border-gray-600 text-white">
-                    <SelectValue placeholder="Seleziona team principal..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TEAM_PRINCIPALS_AVAILABLE
-                      .filter(tp => tp.salary <= remainingBudget)
-                      .map(tp => (
-                      <SelectItem key={tp.name} value={tp.name}>
-                        <div className="flex justify-between items-center w-full">
-                          <div>
-                            <div>{tp.name}</div>
-                            <div className="text-xs text-gray-500">{tp.specialty}</div>
-                          </div>
-                          <Badge variant="destructive" className="ml-2">
-                            -{formatCurrency(tp.salary)}
-                          </Badge>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+        {/* Lista verticale configurazione team */}
+        <div className="space-y-4">
+          {/* 1. Nome Team */}
+          <Card className="bg-black/60 backdrop-blur-lg border-blue-500/40">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-4">
+                <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white font-bold">1</div>
+                <div className="flex-1">
+                  <Label className="text-white font-medium">Nome Team</Label>
+                  <Input
+                    value={teamData.name}
+                    onChange={(e) => setTeamData(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="Inserisci nome team..."
+                    className="mt-1 bg-black/30 border-gray-600 text-white placeholder:text-gray-400"
+                  />
+                </div>
               </div>
             </CardContent>
           </Card>
 
-          {/* Drivers */}
-          <Card className="bg-black/40 backdrop-blur-lg border-green-500/30">
-            <CardHeader>
-              <CardTitle className="text-white">Piloti</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label className="text-gray-300">Primo Pilota</Label>
-                <Select onValueChange={(value) => handleDriverSelect(value, 'driver1')}>
-                  <SelectTrigger className="bg-black/20 border-gray-600 text-white">
-                    <SelectValue placeholder="Seleziona primo pilota..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableDrivers.map(driver => (
-                      <SelectItem key={driver.id} value={driver.name}>
-                        <div className="flex justify-between items-center w-full">
-                          <div>
-                            <div>{driver.name}</div>
-                            <div className="text-xs text-gray-500">Rating: {driver.rating} • {driver.nationality}</div>
-                          </div>
-                          <Badge variant="destructive" className="ml-2">
-                            -{formatCurrency(driver.salary)}
-                          </Badge>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+          {/* 2. Academy */}
+          <Card className="bg-black/60 backdrop-blur-lg border-green-500/40">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-4">
+                <div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center text-white font-bold">2</div>
+                <div className="flex-1">
+                  <Label className="text-white font-medium">Academy</Label>
+                  <Input
+                    value={teamData.academy}
+                    onChange={(e) => setTeamData(prev => ({ ...prev, academy: e.target.value }))}
+                    placeholder="Nome dell'academy..."
+                    className="mt-1 bg-black/30 border-gray-600 text-white placeholder:text-gray-400"
+                  />
+                </div>
               </div>
+            </CardContent>
+          </Card>
 
-              <div>
-                <Label className="text-gray-300">Secondo Pilota</Label>
-                <Select onValueChange={(value) => handleDriverSelect(value, 'driver2')}>
-                  <SelectTrigger className="bg-black/20 border-gray-600 text-white">
-                    <SelectValue placeholder="Seleziona secondo pilota..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableDrivers.map(driver => (
-                      <SelectItem key={driver.id} value={driver.name}>
-                        <div className="flex justify-between items-center w-full">
-                          <div>
-                            <div>{driver.name}</div>
-                            <div className="text-xs text-gray-500">Rating: {driver.rating} • {driver.nationality}</div>
+          {/* 3. Sponsor */}
+          <Card className="bg-black/60 backdrop-blur-lg border-yellow-500/40">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-4">
+                <div className="w-8 h-8 bg-yellow-500 rounded-full flex items-center justify-center text-white font-bold">3</div>
+                <div className="flex-1">
+                  <Label className="text-white font-medium">Sponsor Principale</Label>
+                  <Select onValueChange={handleSponsorSelect}>
+                    <SelectTrigger className="mt-1 bg-black/30 border-gray-600 text-white">
+                      <SelectValue placeholder="Seleziona sponsor..." />
+                    </SelectTrigger>
+                    <SelectContent className="bg-black border-gray-600">
+                      {SPONSORS_AVAILABLE.map(sponsor => (
+                        <SelectItem key={sponsor.name} value={sponsor.name} className="text-white hover:bg-gray-800">
+                          <div className="flex justify-between items-center w-full">
+                            <span>{sponsor.name}</span>
+                            <Badge variant="outline" className="ml-2 text-green-400 border-green-400">
+                              +{formatCurrency(sponsor.budget)}
+                            </Badge>
                           </div>
-                          <Badge variant="destructive" className="ml-2">
-                            -{formatCurrency(driver.salary)}
-                          </Badge>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 4. Team Principal */}
+          <Card className="bg-black/60 backdrop-blur-lg border-purple-500/40">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-4">
+                <div className="w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center text-white font-bold">4</div>
+                <div className="flex-1">
+                  <Label className="text-white font-medium">Team Principal</Label>
+                  <Select onValueChange={handleTeamPrincipalSelect}>
+                    <SelectTrigger className="mt-1 bg-black/30 border-gray-600 text-white">
+                      <SelectValue placeholder="Seleziona team principal..." />
+                    </SelectTrigger>
+                    <SelectContent className="bg-black border-gray-600">
+                      {TEAM_PRINCIPALS_AVAILABLE
+                        .filter(tp => tp.salary <= remainingBudget)
+                        .map(tp => (
+                        <SelectItem key={tp.name} value={tp.name} className="text-white hover:bg-gray-800">
+                          <div className="flex justify-between items-center w-full">
+                            <div>
+                              <div>{tp.name}</div>
+                              <div className="text-xs text-gray-400">{tp.specialty}</div>
+                            </div>
+                            <Badge variant="destructive" className="ml-2">
+                              -{formatCurrency(tp.salary)}
+                            </Badge>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 5. Primo Pilota */}
+          <Card className="bg-black/60 backdrop-blur-lg border-red-500/40">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-4">
+                <div className="w-8 h-8 bg-red-500 rounded-full flex items-center justify-center text-white font-bold">5</div>
+                <div className="flex-1">
+                  <Label className="text-white font-medium">Primo Pilota</Label>
+                  <Select onValueChange={(value) => handleDriverSelect(value, 'driver1')}>
+                    <SelectTrigger className="mt-1 bg-black/30 border-gray-600 text-white">
+                      <SelectValue placeholder="Seleziona primo pilota..." />
+                    </SelectTrigger>
+                    <SelectContent className="bg-black border-gray-600">
+                      {availableDrivers.map(driver => (
+                        <SelectItem key={driver.id} value={driver.name} className="text-white hover:bg-gray-800">
+                          <div className="flex justify-between items-center w-full">
+                            <div>
+                              <div>{driver.name}</div>
+                              <div className="text-xs text-gray-400">Rating: {driver.rating} • {driver.nationality}</div>
+                            </div>
+                            <Badge variant="destructive" className="ml-2">
+                              -{formatCurrency(driver.salary)}
+                            </Badge>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 6. Secondo Pilota */}
+          <Card className="bg-black/60 backdrop-blur-lg border-orange-500/40">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-4">
+                <div className="w-8 h-8 bg-orange-500 rounded-full flex items-center justify-center text-white font-bold">6</div>
+                <div className="flex-1">
+                  <Label className="text-white font-medium">Secondo Pilota</Label>
+                  <Select onValueChange={(value) => handleDriverSelect(value, 'driver2')}>
+                    <SelectTrigger className="mt-1 bg-black/30 border-gray-600 text-white">
+                      <SelectValue placeholder="Seleziona secondo pilota..." />
+                    </SelectTrigger>
+                    <SelectContent className="bg-black border-gray-600">
+                      {availableDrivers.map(driver => (
+                        <SelectItem key={driver.id} value={driver.name} className="text-white hover:bg-gray-800">
+                          <div className="flex justify-between items-center w-full">
+                            <div>
+                              <div>{driver.name}</div>
+                              <div className="text-xs text-gray-400">Rating: {driver.rating} • {driver.nationality}</div>
+                            </div>
+                            <Badge variant="destructive" className="ml-2">
+                              -{formatCurrency(driver.salary)}
+                            </Badge>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -240,9 +271,9 @@ const TeamCreation = ({ onTeamCreated, initialBudget }) => {
             onClick={() => onTeamCreated({ ...teamData, remainingBudget })}
             disabled={!canCreateTeam()}
             size="lg"
-            className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white font-bold py-4 px-12 text-xl disabled:opacity-50 disabled:cursor-not-allowed"
+            className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white font-bold py-4 px-12 text-xl disabled:opacity-50 disabled:cursor-not-allowed shadow-xl"
           >
-            Inizia Carriera
+            🏁 Inizia Carriera
           </Button>
         </div>
       </div>
