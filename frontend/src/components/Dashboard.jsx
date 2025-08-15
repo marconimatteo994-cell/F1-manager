@@ -212,6 +212,15 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
                   </CardContent>
                 </Card>
               </TabsContent>
+              <TabsContent value="drivers" className="space-y-4">
+                <DriverManagement 
+                  gameState={gameState}
+                  onDriverChange={(changeData) => {
+                    console.log('Driver change:', changeData);
+                    // In un'app reale, questo aggiornerebbe lo stato del gioco e il backend
+                  }}
+                />
+              </TabsContent>
             </Tabs>
           </div>
 
