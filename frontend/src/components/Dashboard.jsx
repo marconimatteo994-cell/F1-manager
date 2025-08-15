@@ -7,6 +7,7 @@ import { Progress } from './ui/progress';
 import { Slider } from './ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { F1_CIRCUITS_2025, F1_DRIVERS_2024, F1_TEAMS_2024 } from '../data/mock';
+import DriverManagement from './DriverManagement';
 
 const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
   const [activeTab, setActiveTab] = useState('finance');
