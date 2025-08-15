@@ -61,11 +61,12 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
           {/* Left Column */}
           <div className="lg:col-span-2 space-y-6">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid w-full grid-cols-4 bg-black/40">
+              <TabsList className="grid w-full grid-cols-5 bg-black/40">
                 <TabsTrigger value="finance" className="text-white">Finanze</TabsTrigger>
                 <TabsTrigger value="championship" className="text-white">Campionato</TabsTrigger>
                 <TabsTrigger value="calendar" className="text-white">Calendario</TabsTrigger>
                 <TabsTrigger value="next-race" className="text-white">Prossima Gara</TabsTrigger>
+                <TabsTrigger value="drivers" className="text-white">Piloti</TabsTrigger>
               </TabsList>
 
               <TabsContent value="finance" className="space-y-4">
