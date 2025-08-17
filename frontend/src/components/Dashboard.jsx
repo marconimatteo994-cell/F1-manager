@@ -17,7 +17,44 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
     suspension: 'medium',
     differential: 'balanced',
     brakeBalance: 52,
-    tyreStrategy: 'medium-hard'
+    tyreStrategy: 'medium-hard',
+    // Assetto ultra-realistico F1
+    frontSuspension: {
+      heave: 85, // 0-100mm
+      pitch: 12, // 0-30mm
+      roll: 8   // 0-20mm
+    },
+    rearSuspension: {
+      heave: 92,
+      pitch: 15,
+      roll: 6
+    },
+    aerodynamics: {
+      frontFlap: 15, // 0-25 gradi
+      rearFlap: 8,   // 0-15 gradi
+      diffuser: 75,  // 0-100% apertura
+      sidepods: 'medium' // low, medium, high cooling
+    },
+    engine: {
+      fuelMix: 'lean', // lean, standard, rich
+      ers: 'aggressive', // conservative, balanced, aggressive
+      deployment: 85, // 0-100% per giro
+      harvesting: 65  // 0-100% efficienza
+    },
+    gearbox: {
+      ratios: [2.8, 2.1, 1.7, 1.4, 1.2, 1.05, 0.9, 0.8], // 8 rapporti
+      differential: {
+        entry: 45, // 0-100% locked on entry
+        mid: 35,   // 0-100% locked mid corner
+        exit: 55   // 0-100% locked on exit
+      }
+    },
+    brakes: {
+      balance: 52,     // 45-60% front
+      pressure: 1050,  // 900-1200 bar
+      cooling: 'medium', // low, medium, high
+      bias: 2.5       // 0-5.0
+    }
   });
 
   const formatCurrency = (amount) => {
@@ -41,6 +78,53 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
       position: index + 1
     }))
   };
+
+  // Calcola impatto assetto sulla prestazione
+  const getSetupImpact = () => {
+    const circuit = getCurrentCircuit();
+    let impact = {
+      topSpeed: 0,
+      cornering: 0,
+      braking: 0,
+      acceleration: 0,
+      tyreWear: 0,
+      fuel: 0
+    };
+
+    // Impatto aerodinamica
+    const totalDownforce = carSetup.frontWing + carSetup.rearWing;
+    if (circuit.type === 'permanente' && circuit.length > 5.5) {
+      // Circuiti veloci - meno ala
+      impact.topSpeed = (15 - totalDownforce) * 2;
+      impact.cornering = (totalDownforce - 12) * 1.5;
+    } else {
+      // Circuiti lenti - più ala  
+      impact.cornering = (totalDownforce - 10) * 2;
+      impact.topSpeed = (12 - totalDownforce) * 1.5;
+    }
+
+    // Impatto sospensioni
+    const suspStiffness = (carSetup.frontSuspension.heave + carSetup.rearSuspension.heave) / 2;
+    impact.cornering += (suspStiffness - 85) * 0.3;
+    impact.tyreWear += (100 - suspStiffness) * 0.2;
+
+    // Impatto freni
+    impact.braking += (carSetup.brakes.pressure - 1000) * 0.1;
+    impact.tyreWear += Math.abs(carSetup.brakes.balance - 52) * 0.4;
+
+    // Impatto motore
+    if (carSetup.engine.fuelMix === 'rich') {
+      impact.acceleration += 5;
+      impact.fuel -= 8;
+    } else if (carSetup.engine.fuelMix === 'lean') {
+      impact.acceleration -= 3;
+      impact.fuel += 6;
+    }
+
+    return impact;
+  };
+
+  const setupImpact = getSetupImpact();
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6">
@@ -212,19 +296,19 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
                   </CardContent>
                 </Card>
               </TabsContent>
+
               <TabsContent value="drivers" className="space-y-4">
                 <DriverManagement 
                   gameState={gameState}
                   onDriverChange={(changeData) => {
                     console.log('Driver change:', changeData);
-                    // In un'app reale, questo aggiornerebbe lo stato del gioco e il backend
                   }}
                 />
               </TabsContent>
             </Tabs>
           </div>
 
-          {/* Right Column */}
+          {/* Right Column - Enhanced Setup */}
           <div className="space-y-6">
             <Card className="bg-black/40 backdrop-blur-lg border-blue-500/30">
               <CardHeader>
@@ -234,16 +318,20 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
                 <div>
                   <div className="flex justify-between mb-2">
                     <span className="text-gray-400">Velocità</span>
-                    <span className="text-white">82/100</span>
+                    <span className={`font-bold ${setupImpact.topSpeed >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                      {82 + Math.round(setupImpact.topSpeed)}/100 {setupImpact.topSpeed >= 0 ? '↗' : '↘'}
+                    </span>
                   </div>
-                  <Progress value={82} className="h-2" />
+                  <Progress value={Math.max(0, Math.min(100, 82 + setupImpact.topSpeed))} className="h-2" />
                 </div>
                 <div>
                   <div className="flex justify-between mb-2">
                     <span className="text-gray-400">Aerodinamica</span>
-                    <span className="text-white">78/100</span>
+                    <span className={`font-bold ${setupImpact.cornering >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                      {78 + Math.round(setupImpact.cornering)}/100 {setupImpact.cornering >= 0 ? '↗' : '↘'}
+                    </span>
                   </div>
-                  <Progress value={78} className="h-2" />
+                  <Progress value={Math.max(0, Math.min(100, 78 + setupImpact.cornering))} className="h-2" />
                 </div>
                 <div>
                   <div className="flex justify-between mb-2">
@@ -251,6 +339,14 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
                     <span className="text-white">85/100</span>
                   </div>
                   <Progress value={85} className="h-2" />
+                </div>
+                <div>
+                  <div className="flex justify-between mb-2">
+                    <span className="text-gray-400">Consumo Carburante</span>
+                    <span className={`font-bold ${setupImpact.fuel >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                      {setupImpact.fuel >= 0 ? 'Efficiente' : 'Alto'} {setupImpact.fuel >= 0 ? '💡' : '⚠️'}
+                    </span>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -279,89 +375,160 @@ const Dashboard = ({ gameState, onNavigateToWeekend, onNavigateToRace }) => {
               </CardContent>
             </Card>
 
-            {/* Assetto Modificabile */}
+            {/* Assetto Ultra-Realistico */}
             <Card className="bg-black/40 backdrop-blur-lg border-yellow-500/30">
               <CardHeader>
-                <CardTitle className="text-white">🔧 Assetto (Modificabile)</CardTitle>
+                <CardTitle className="text-white">🔧 Assetto F1 Professionale</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-gray-400">Ala Anteriore</span>
-                    <span className="text-white">{carSetup.frontWing}/15</span>
+              <CardContent className="space-y-6">
+                {/* Aerodinamica */}
+                <div className="space-y-3">
+                  <h4 className="text-yellow-400 font-bold">🌪️ Aerodinamica</h4>
+                  <div>
+                    <div className="flex justify-between mb-2">
+                      <span className="text-gray-400">Ala Anteriore</span>
+                      <span className="text-white">{carSetup.frontWing}/15</span>
+                    </div>
+                    <Slider 
+                      value={[carSetup.frontWing]} 
+                      onValueChange={(value) => setCarSetup(prev => ({...prev, frontWing: value[0]}))}
+                      max={15} min={1} step={1} className="h-2" 
+                    />
                   </div>
-                  <Slider 
-                    value={[carSetup.frontWing]} 
-                    onValueChange={(value) => setCarSetup(prev => ({...prev, frontWing: value[0]}))}
-                    max={15} 
-                    min={1} 
-                    step={1} 
-                    className="h-2" 
-                  />
-                </div>
-                
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-gray-400">Ala Posteriore</span>
-                    <span className="text-white">{carSetup.rearWing}/15</span>
+                  <div>
+                    <div className="flex justify-between mb-2">
+                      <span className="text-gray-400">Ala Posteriore</span>
+                      <span className="text-white">{carSetup.rearWing}/15</span>
+                    </div>
+                    <Slider 
+                      value={[carSetup.rearWing]} 
+                      onValueChange={(value) => setCarSetup(prev => ({...prev, rearWing: value[0]}))}
+                      max={15} min={1} step={1} className="h-2" 
+                    />
                   </div>
-                  <Slider 
-                    value={[carSetup.rearWing]} 
-                    onValueChange={(value) => setCarSetup(prev => ({...prev, rearWing: value[0]}))}
-                    max={15} 
-                    min={1} 
-                    step={1} 
-                    className="h-2" 
-                  />
-                </div>
-
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-gray-400">Bilanciamento Freni</span>
-                    <span className="text-white">{carSetup.brakeBalance}%</span>
+                  <div>
+                    <div className="flex justify-between mb-2">
+                      <span className="text-gray-400">Diffusore</span>
+                      <span className="text-white">{carSetup.aerodynamics.diffuser}%</span>
+                    </div>
+                    <Slider 
+                      value={[carSetup.aerodynamics.diffuser]} 
+                      onValueChange={(value) => setCarSetup(prev => ({...prev, aerodynamics: {...prev.aerodynamics, diffuser: value[0]}}))}
+                      max={100} min={0} step={5} className="h-2" 
+                    />
                   </div>
-                  <Slider 
-                    value={[carSetup.brakeBalance]} 
-                    onValueChange={(value) => setCarSetup(prev => ({...prev, brakeBalance: value[0]}))}
-                    max={60} 
-                    min={45} 
-                    step={1} 
-                    className="h-2" 
-                  />
-                </div>
-                
-                <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-gray-400">Sospensioni</span>
-                  </div>
-                  <Select onValueChange={(value) => setCarSetup(prev => ({...prev, suspension: value}))}>
-                    <SelectTrigger className="bg-black/20 border-gray-600 text-white">
-                      <SelectValue placeholder={carSetup.suspension} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="soft">Morbide</SelectItem>
-                      <SelectItem value="medium">Medie</SelectItem>
-                      <SelectItem value="hard">Rigide</SelectItem>
-                    </SelectContent>
-                  </Select>
                 </div>
 
-                <div>
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-gray-400">Strategia Gomme</span>
+                {/* Sospensioni */}
+                <div className="space-y-3">
+                  <h4 className="text-blue-400 font-bold">🔩 Sospensioni</h4>
+                  <div>
+                    <div className="flex justify-between mb-2">
+                      <span className="text-gray-400">Heave Anteriore</span>
+                      <span className="text-white">{carSetup.frontSuspension.heave}mm</span>
+                    </div>
+                    <Slider 
+                      value={[carSetup.frontSuspension.heave]} 
+                      onValueChange={(value) => setCarSetup(prev => ({...prev, frontSuspension: {...prev.frontSuspension, heave: value[0]}}))}
+                      max={100} min={0} step={5} className="h-2" 
+                    />
                   </div>
-                  <Select onValueChange={(value) => setCarSetup(prev => ({...prev, tyreStrategy: value}))}>
-                    <SelectTrigger className="bg-black/20 border-gray-600 text-white">
-                      <SelectValue placeholder={carSetup.tyreStrategy} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="soft-medium">Soft → Medium</SelectItem>
-                      <SelectItem value="medium-hard">Medium → Hard</SelectItem>
-                      <SelectItem value="hard-medium">Hard → Medium</SelectItem>
-                      <SelectItem value="one-stop">Una sosta</SelectItem>
-                      <SelectItem value="two-stop">Due soste</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div>
+                    <div className="flex justify-between mb-2">
+                      <span className="text-gray-400">Heave Posteriore</span>
+                      <span className="text-white">{carSetup.rearSuspension.heave}mm</span>
+                    </div>
+                    <Slider 
+                      value={[carSetup.rearSuspension.heave]} 
+                      onValueChange={(value) => setCarSetup(prev => ({...prev, rearSuspension: {...prev.rearSuspension, heave: value[0]}}))}
+                      max={100} min={0} step={5} className="h-2" 
+                    />
+                  </div>
+                </div>
+
+                {/* Freni */}
+                <div className="space-y-3">
+                  <h4 className="text-red-400 font-bold">🔥 Freni</h4>
+                  <div>
+                    <div className="flex justify-between mb-2">
+                      <span className="text-gray-400">Bilanciamento</span>
+                      <span className="text-white">{carSetup.brakes.balance}%</span>
+                    </div>
+                    <Slider 
+                      value={[carSetup.brakes.balance]} 
+                      onValueChange={(value) => setCarSetup(prev => ({...prev, brakes: {...prev.brakes, balance: value[0]}}))}
+                      max={60} min={45} step={1} className="h-2" 
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between mb-2">
+                      <span className="text-gray-400">Pressione</span>
+                      <span className="text-white">{carSetup.brakes.pressure} bar</span>
+                    </div>
+                    <Slider 
+                      value={[carSetup.brakes.pressure]} 
+                      onValueChange={(value) => setCarSetup(prev => ({...prev, brakes: {...prev.brakes, pressure: value[0]}}))}
+                      max={1200} min={900} step={25} className="h-2" 
+                    />
+                  </div>
+                </div>
+
+                {/* Motore */}
+                <div className="space-y-3">
+                  <h4 className="text-green-400 font-bold">⚡ Unità di Potenza</h4>
+                  <div>
+                    <Select onValueChange={(value) => setCarSetup(prev => ({...prev, engine: {...prev.engine, fuelMix: value}}))}>
+                      <SelectTrigger className="bg-black/20 border-gray-600 text-white">
+                        <SelectValue placeholder={`Mappa: ${carSetup.engine.fuelMix}`} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="lean">Lean (Risparmio)</SelectItem>
+                        <SelectItem value="standard">Standard</SelectItem>
+                        <SelectItem value="rich">Rich (Prestazione)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <div className="flex justify-between mb-2">
+                      <span className="text-gray-400">Deploy ERS</span>
+                      <span className="text-white">{carSetup.engine.deployment}%</span>
+                    </div>
+                    <Slider 
+                      value={[carSetup.engine.deployment]} 
+                      onValueChange={(value) => setCarSetup(prev => ({...prev, engine: {...prev.engine, deployment: value[0]}}))}
+                      max={100} min={0} step={5} className="h-2" 
+                    />
+                  </div>
+                </div>
+
+                {/* Impatto Prestazioni */}
+                <div className="mt-4 p-3 bg-gray-800/40 rounded">
+                  <div className="text-sm text-gray-300 space-y-1">
+                    <div className="flex justify-between">
+                      <span>🏎️ Velocità Massima:</span>
+                      <span className={setupImpact.topSpeed >= 0 ? 'text-green-400' : 'text-red-400'}>
+                        {setupImpact.topSpeed >= 0 ? '+' : ''}{setupImpact.topSpeed.toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>🌪️ Curve:</span>
+                      <span className={setupImpact.cornering >= 0 ? 'text-green-400' : 'text-red-400'}>
+                        {setupImpact.cornering >= 0 ? '+' : ''}{setupImpact.cornering.toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>⚡ Accelerazione:</span>
+                      <span className={setupImpact.acceleration >= 0 ? 'text-green-400' : 'text-red-400'}>
+                        {setupImpact.acceleration >= 0 ? '+' : ''}{setupImpact.acceleration.toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>🛞 Usura Gomme:</span>
+                      <span className={setupImpact.tyreWear <= 0 ? 'text-green-400' : 'text-red-400'}>
+                        {setupImpact.tyreWear >= 0 ? '+' : ''}{setupImpact.tyreWear.toFixed(1)}%
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </CardContent>
             </Card>

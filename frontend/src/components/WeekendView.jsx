@@ -18,17 +18,79 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
     duration: 0
   });
   const [trackConditions, setTrackConditions] = useState({
-    weather: 'sunny', // sunny, cloudy, light-rain, heavy-rain
-    temperature: 28, // Celsius
+    weather: 'sunny', 
+    temperature: 28,
     trackTemp: 35,
     humidity: 45,
     windSpeed: 12,
-    gripLevel: 95 // %
+    gripLevel: 95
   });
   const [telemetryData, setTelemetryData] = useState({});
+  const [liveCommentary, setLiveCommentary] = useState([]);
+  const [driverMoods, setDriverMoods] = useState({});
 
   const currentCircuit = F1_CIRCUITS_2025[gameState.currentRound - 1] || F1_CIRCUITS_2025[0];
   const isSprintWeekend = [2, 5, 8, 11, 14, 17, 20, 23].includes(gameState.currentRound);
+
+  // Commenti in tempo reale per realism estremo
+  const commentaryTemplates = {
+    sectorImprovement: [
+      "Settore fenomenale di {driver}! Guadagna 3 decimi!",
+      "{driver} vola nel primo settore! Prestazione incredibile!",
+      "Tempi da pole per {driver} in quel settore!",
+      "{driver} trova il limite perfetto, settore strepitoso!"
+    ],
+    weather: [
+      "Le condizioni stanno cambiando rapidamente in pista!",
+      "I piloti devono adattare lo stile di guida a questo grip!",
+      "Temperature in salita, le gomme iniziano a soffrire!",
+      "Attenzione al vento in curva 3, sta influenzando l'aerodinamica!"
+    ],
+    incidents: [
+      "{driver} va largo alla chicane! Perde tempo prezioso!",
+      "Bloccaggio delle ruote per {driver}! Le gomme ne risentono!",
+      "{driver} in difficoltà con il sottosterzo oggi!",
+      "Problema di surriscaldamento per {driver}!"
+    ],
+    general: [
+      "Battaglia serrata per la pole position!",
+      "Le Mercedes mostrano velocità di punta superiore!",
+      "Red Bull dominante in questo settore tecnico!",
+      "Ferrari in difficoltà con questo assetto!"
+    ]
+  };
+
+  // Umori realistici dei piloti
+  const generateDriverMood = (driver, performance) => {
+    const moods = {
+      excellent: { emoji: '😤', text: 'Determinato', color: 'text-green-400' },
+      good: { emoji: '😊', text: 'Fiducioso', color: 'text-blue-400' },
+      neutral: { emoji: '😐', text: 'Concentrato', color: 'text-yellow-400' },
+      frustrated: { emoji: '😠', text: 'Frustrato', color: 'text-orange-400' },
+      angry: { emoji: '😡', text: 'Arrabbiato', color: 'text-red-400' }
+    };
+
+    if (performance >= 90) return moods.excellent;
+    if (performance >= 75) return moods.good;
+    if (performance >= 50) return moods.neutral;
+    if (performance >= 25) return moods.frustrated;
+    return moods.angry;
+  };
+
+  const addCommentary = (template, driver = null) => {
+    const templates = commentaryTemplates[template] || [template];
+    const randomTemplate = templates[Math.floor(Math.random() * templates.length)];
+    const message = driver ? randomTemplate.replace('{driver}', driver) : randomTemplate;
+    
+    const newCommentary = {
+      id: Date.now(),
+      message,
+      time: new Date().toLocaleTimeString(),
+      type: template
+    };
+    
+    setLiveCommentary(prev => [newCommentary, ...prev.slice(0, 9)]);
+  };
 
   const sessions = isSprintWeekend 
     ? [
@@ -55,12 +117,12 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
     setIsSessionRunning(true);
     setSessionProgress(0);
     setLiveSessionData([]);
+    setLiveCommentary([]);
     setSessionFlags({ current: 'green', message: '🟢 Sessione iniziata!', duration: 0 });
     
-    // Genera condizioni meteo dinamiche
+    addCommentary('general');
     generateWeatherConditions();
     
-    // Determina quanti piloti partecipano
     let participatingDrivers = [...F1_DRIVERS_2024];
     
     if (sessionId === 'q2' && sessionResults['q1']) {
@@ -73,14 +135,12 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
       );
     }
     
-    // Inizializza i piloti con dati dettagliati
     const initialData = participatingDrivers.map((driver, index) => ({
       position: index + 1,
       driver: driver.name,
       team: driver.team,
       lapTime: null,
       gap: 0,
-      // Settori con tempi dettagliati
       sector1: null,
       sector2: null,
       sector3: null,
@@ -93,19 +153,17 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
       currentSector: 0,
       isRunning: false,
       incident: false,
-      // Telemetria dettagliata
       telemetry: {
         maxSpeed: 0,
         avgSpeed: 0,
-        topSpeed: 280 + Math.random() * 40, // 280-320 km/h
-        fuelLoad: 100 - Math.random() * 10, // 90-100%
-        tyreWear: Math.random() * 5, // 0-5%
-        engineTemp: 85 + Math.random() * 15, // 85-100°C
-        brakeTemp: 200 + Math.random() * 100, // 200-300°C
-        downforce: 'medium', // low, medium, high
-        drsUsage: Math.random() * 30 // 0-30% del giro
+        topSpeed: 280 + Math.random() * 40,
+        fuelLoad: 100 - Math.random() * 10,
+        tyreWear: Math.random() * 5,
+        engineTemp: 85 + Math.random() * 15,
+        brakeTemp: 200 + Math.random() * 100,
+        downforce: 'medium',
+        drsUsage: Math.random() * 30
       },
-      // Mini-problemi realistici
       issues: {
         understeer: Math.random() > 0.8,
         oversteer: Math.random() > 0.85,
@@ -113,37 +171,43 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
         flatSpot: false,
         gearboxIssue: Math.random() > 0.95,
         engineProblem: Math.random() > 0.97
-      }
+      },
+      mood: generateDriverMood(driver, driver.rating)
     }));
+    
+    // Genera umori iniziali
+    const moods = {};
+    initialData.forEach(driver => {
+      moods[driver.driver] = driver.mood;
+    });
+    setDriverMoods(moods);
     
     setLiveSessionData(initialData);
 
-    // Simulazione ultra-dettagliata di 2 minuti
     const totalTime = 120000;
-    const updateInterval = 150; // Aggiorna ogni 150ms per più fluidità
+    const updateInterval = 100; // Più fluido
     const totalUpdates = totalTime / updateInterval;
 
     for (let i = 0; i <= totalUpdates; i++) {
       const progress = (i / totalUpdates) * 100;
       setSessionProgress(progress);
       
-      // Aggiorna condizioni meteo dinamicamente
-      if (i % 50 === 0) updateWeatherConditions();
+      if (i % 50 === 0) {
+        updateWeatherConditions();
+        if (Math.random() > 0.7) addCommentary('weather');
+      }
       
-      // Gestisci bandiere durante la sessione  
       if (i % 25 === 0) handleSessionFlags(i, totalUpdates);
-      
-      // Simula progressione piloti con dettagli estremi
       if (i % 3 === 0) updateDriverSectorsDetailed(initialData, i, totalUpdates);
       
       await new Promise(resolve => setTimeout(resolve, updateInterval));
     }
 
-    // Genera risultati finali con statistiche complete
     const results = generateDetailedResults(sessionId, initialData);
     setSessionResults(prev => ({ ...prev, [sessionId]: results }));
     setIsSessionRunning(false);
     setSessionFlags({ current: 'green', message: '🏁 Sessione completata!', duration: 0 });
+    addCommentary('general');
   };
 
   const generateWeatherConditions = () => {
@@ -177,7 +241,7 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
       return;
     }
 
-    if (sessionFlags.current === 'green' && Math.random() > 0.94) { // 6% chance
+    if (sessionFlags.current === 'green' && Math.random() > 0.94) {
       const flagType = Math.random();
       
       if (flagType > 0.5) {
@@ -186,12 +250,14 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
           message: '🟡 BANDIERA GIALLA - Detriti in pista settore 2!',
           duration: 20
         });
+        addCommentary('incidents');
       } else if (flagType > 0.8) {
         setSessionFlags({
           current: 'red',
           message: '🔴 BANDIERA ROSSA - Grave incidente alla chicane!',
           duration: 35
         });
+        addCommentary('incidents');
       }
     } else if (sessionFlags.current !== 'green' && sessionFlags.duration === 0) {
       setSessionFlags({
@@ -205,30 +271,36 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
   const updateDriverSectorsDetailed = (drivers, currentUpdate, totalUpdates) => {
     const updatedData = drivers.map(driver => {
       const progressFactor = currentUpdate / totalUpdates;
-      const driverSpeed = 0.75 + Math.random() * 0.5; // Più variabilità
+      const driverSpeed = 0.7 + Math.random() * 0.6;
       const adjustedProgress = progressFactor * driverSpeed;
       
       let newDriver = { ...driver };
       
-      // Durante bandiera rossa, i piloti si fermano
       if (sessionFlags.current === 'red') return newDriver;
       
-      // Gestione problemi dinamici
-      if (Math.random() > 0.997 && !newDriver.incident) {
+      // Gestione problemi con commenti
+      if (Math.random() > 0.996 && !newDriver.incident) {
         const problemType = Math.random();
         if (problemType > 0.7) {
           newDriver.issues.lockup = true;
           newDriver.telemetry.brakeTemp += 50;
+          addCommentary('incidents', newDriver.driver);
+          // Aggiorna umore
+          setDriverMoods(prev => ({
+            ...prev,
+            [newDriver.driver]: generateDriverMood(newDriver, 40)
+          }));
         } else if (problemType > 0.4) {
           newDriver.issues.understeer = true;
+          addCommentary('incidents', newDriver.driver);
         } else {
           newDriver.incident = true;
           newDriver.isRunning = false;
+          addCommentary('incidents', newDriver.driver);
         }
       }
       
       if (!newDriver.incident) {
-        // Aggiorna telemetria in tempo reale
         newDriver.telemetry = {
           ...newDriver.telemetry,
           maxSpeed: Math.min(newDriver.telemetry.topSpeed, 
@@ -241,51 +313,67 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
             newDriver.telemetry.brakeTemp + (Math.random() - 0.5) * 20))
         };
 
-        // Settore 1: si accende al 20% con tempo dettagliato
-        if (adjustedProgress > 0.2 && !newDriver.sector1 && newDriver.currentSector < 1) {
-          const baseTime = 28000 + Math.random() * 3000; // 28-31 secondi
+        // Settore 1: si accende al 18% 
+        if (adjustedProgress > 0.18 && !newDriver.sector1 && newDriver.currentSector < 1) {
+          const baseTime = 28000 + Math.random() * 3000;
           const weatherPenalty = trackConditions.gripLevel < 80 ? 1000 + Math.random() * 2000 : 0;
           newDriver.sector1 = newDriver.sector1Color;
           newDriver.sector1Time = baseTime + weatherPenalty;
           newDriver.currentSector = 1;
           newDriver.isRunning = true;
           newDriver.telemetry.maxSpeed = 280 + Math.random() * 40;
+          
+          // Commento per settori eccellenti
+          if (newDriver.sector1Color === 'purple' && Math.random() > 0.7) {
+            addCommentary('sectorImprovement', newDriver.driver);
+          }
         }
         
-        // Settore 2: si accende al 55% 
-        if (adjustedProgress > 0.55 && !newDriver.sector2 && newDriver.currentSector < 2) {
-          const baseTime = 32000 + Math.random() * 4000; // 32-36 secondi
+        // Settore 2: si accende al 52%
+        if (adjustedProgress > 0.52 && !newDriver.sector2 && newDriver.currentSector < 2) {
+          const baseTime = 32000 + Math.random() * 4000;
           const weatherPenalty = trackConditions.gripLevel < 80 ? 1200 + Math.random() * 2500 : 0;
           newDriver.sector2 = newDriver.sector2Color;
           newDriver.sector2Time = baseTime + weatherPenalty;
           newDriver.currentSector = 2;
           newDriver.telemetry.maxSpeed = Math.max(newDriver.telemetry.maxSpeed, 300 + Math.random() * 30);
+          
+          if (newDriver.sector2Color === 'purple' && Math.random() > 0.7) {
+            addCommentary('sectorImprovement', newDriver.driver);
+          }
         }
         
-        // Settore 3: si accende al 85%
-        if (adjustedProgress > 0.85 && !newDriver.sector3 && newDriver.currentSector < 3) {
-          const baseTime = 30000 + Math.random() * 3500; // 30-33.5 secondi  
+        // Settore 3: si accende al 82%
+        if (adjustedProgress > 0.82 && !newDriver.sector3 && newDriver.currentSector < 3) {
+          const baseTime = 30000 + Math.random() * 3500;
           const weatherPenalty = trackConditions.gripLevel < 80 ? 800 + Math.random() * 1800 : 0;
           newDriver.sector3 = newDriver.sector3Color;
           newDriver.sector3Time = baseTime + weatherPenalty;
           newDriver.currentSector = 3;
           
-          // Calcola tempo giro totale
           const totalTime = (newDriver.sector1Time || 30000) + 
                            (newDriver.sector2Time || 34000) + 
                            (newDriver.sector3Time || 32000);
           newDriver.lapTime = totalTime;
           newDriver.isRunning = false;
-          
-          // Calcola velocità media
           newDriver.telemetry.avgSpeed = (currentCircuit.length * 3600) / (totalTime / 1000);
+          
+          if (newDriver.sector3Color === 'purple' && Math.random() > 0.7) {
+            addCommentary('sectorImprovement', newDriver.driver);
+          }
+          
+          // Aggiorna umore in base alla prestazione
+          const performance = (96000 - totalTime) / 600; // Stima performance
+          setDriverMoods(prev => ({
+            ...prev,
+            [newDriver.driver]: generateDriverMood(newDriver, Math.max(0, Math.min(100, performance)))
+          }));
         }
       }
       
       return newDriver;
     });
     
-    // Ordina per tempo giro con più precisione
     const sortedData = updatedData.sort((a, b) => {
       if (!a.lapTime && !b.lapTime) return 0;
       if (!a.lapTime) return 1;
@@ -299,7 +387,6 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
     
     setLiveSessionData(sortedData);
     
-    // Aggiorna telemetria per il pilote in focus (primo del team giocatore)
     const playerDrivers = sortedData.filter(d => 
       [gameState.playerTeam?.driver1?.name, gameState.playerTeam?.driver2?.name].includes(d.driver)
     );
@@ -310,9 +397,9 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
 
   const generateSectorColor = () => {
     const rand = Math.random();
-    if (rand > 0.7) return 'purple'; // Miglior tempo assoluto
-    if (rand > 0.4) return 'green';  // Miglior tempo personale
-    return 'yellow'; // Tempo normale/peggiore
+    if (rand > 0.7) return 'purple';
+    if (rand > 0.4) return 'green';  
+    return 'yellow';
   };
 
   const generateDetailedResults = (sessionId, liveData) => {
@@ -331,14 +418,15 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
       gap: index === 0 ? 0 : driver.lapTime - liveData[0]?.lapTime || 0
     }));
 
-    // Log dettagliato per qualifiche
     if (sessionId === 'q1') {
       console.log('🏁 Q1 COMPLETATO: Eliminati ultimi 5 piloti');
-      console.log(`⚡ Condizioni: ${trackConditions.weather}, Grip: ${trackConditions.gripLevel.toFixed(1)}%`);
+      addCommentary('general');
     } else if (sessionId === 'q2') {
       console.log('🏁 Q2 COMPLETATO: Eliminati altri 5 piloti');
+      addCommentary('general');
     } else if (sessionId === 'q3') {
       console.log(`🏆 POLE POSITION: ${finalResults[0]?.driver}! Tempo: ${formatTime(finalResults[0]?.lapTime)}`);
+      addCommentary(`${finalResults[0]?.driver} conquista una pole position straordinaria!`);
     }
 
     return finalResults;
@@ -406,7 +494,7 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6">
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header with Enhanced Info */}
+        {/* Header Migliorato */}
         <div className="flex justify-between items-center">
           <div>
             <Button
@@ -424,7 +512,7 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
             </h1>
             <p className="text-gray-300 text-lg">{currentCircuit.country} • Round {gameState.currentRound}/24</p>
             
-            {/* Weather & Track Conditions */}
+            {/* Condizioni Dettagliate */}
             <div className="mt-3 flex items-center gap-6 text-sm">
               <div className="flex items-center gap-2">
                 <span className="text-2xl">{getWeatherIcon()}</span>
@@ -438,7 +526,9 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                 <div className="text-gray-400">Pista</div>
               </div>
               <div>
-                <div className="text-white font-bold">{trackConditions.gripLevel.toFixed(1)}%</div>
+                <div className={`font-bold ${trackConditions.gripLevel > 90 ? 'text-green-400' : trackConditions.gripLevel > 70 ? 'text-yellow-400' : 'text-red-400'}`}>
+                  {trackConditions.gripLevel.toFixed(1)}%
+                </div>
                 <div className="text-gray-400">Grip</div>
               </div>
               <div>
@@ -451,12 +541,11 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
               <Badge variant="destructive" className="mt-2 text-lg px-3 py-1">Weekend Sprint</Badge>
             )}
             
-            {/* Session Flag Messages */}
             {sessionFlags.message && isSessionRunning && (
               <div className="mt-3 p-3 bg-black/60 border border-white/20 rounded">
                 <p className="text-white font-bold">{sessionFlags.message}</p>
                 {sessionFlags.duration > 0 && (
-                  <p className="text-gray-400 text-sm">Durata: {Math.ceil(sessionFlags.duration / 7)} secondi rimanenti</p>
+                  <p className="text-gray-400 text-sm">Durata: {Math.ceil(sessionFlags.duration / 10)} secondi rimanenti</p>
                 )}
               </div>
             )}
@@ -464,7 +553,7 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
         </div>
 
         <div className="grid lg:grid-cols-4 gap-6">
-          {/* Session Control & Telemetry */}
+          {/* Session Control */}
           <div className="space-y-6">
             <Card className="bg-black/60 backdrop-blur-lg border-red-500/40">
               <CardHeader>
@@ -521,29 +610,48 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
               </CardContent>
             </Card>
 
-            {/* Live Telemetry */}
+            {/* Commenti Live */}
+            <Card className="bg-black/60 backdrop-blur-lg border-purple-500/40">
+              <CardHeader>
+                <CardTitle className="text-white text-lg flex items-center gap-2">
+                  🎙️ Commenti Live
+                  {isSessionRunning && <Badge variant="destructive" className="animate-pulse text-xs">LIVE</Badge>}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2 max-h-48 overflow-y-auto">
+                  {liveCommentary.length === 0 ? (
+                    <p className="text-gray-400 text-sm">In attesa di commenti...</p>
+                  ) : (
+                    liveCommentary.map((comment) => (
+                      <div key={comment.id} className="text-xs p-2 bg-gray-800/40 rounded">
+                        <div className="flex justify-between mb-1">
+                          <span className="text-purple-400 font-bold">🎙️ Telecronista</span>
+                          <span className="text-gray-400">{comment.time}</span>
+                        </div>
+                        <div className="text-white font-medium">{comment.message}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Telemetria Live */}
             {Object.keys(telemetryData).length > 0 && (
               <Card className="bg-black/60 backdrop-blur-lg border-cyan-500/40">
                 <CardHeader>
-                  <CardTitle className="text-white text-lg">📡 Telemetria Live</CardTitle>
+                  <CardTitle className="text-white text-lg">📡 Telemetria</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="grid grid-cols-2 gap-2 text-sm">
+                <CardContent className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2 text-xs">
                     <div>
                       <div className="text-gray-400">Vel. Max</div>
                       <div className="text-cyan-400 font-bold">{telemetryData.maxSpeed?.toFixed(0)} km/h</div>
                     </div>
                     <div>
-                      <div className="text-gray-400">Vel. Media</div>
-                      <div className="text-cyan-400 font-bold">{telemetryData.avgSpeed?.toFixed(0)} km/h</div>
-                    </div>
-                    <div>
                       <div className="text-gray-400">Carburante</div>
                       <div className="text-cyan-400 font-bold">{telemetryData.fuelLoad?.toFixed(1)}%</div>
-                    </div>
-                    <div>
-                      <div className="text-gray-400">Usura Gomme</div>
-                      <div className="text-cyan-400 font-bold">{telemetryData.tyreWear?.toFixed(1)}%</div>
                     </div>
                     <div>
                       <div className="text-gray-400">Temp. Motore</div>
@@ -565,7 +673,7 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
             {/* Session Navigation */}
             <Card className="bg-black/60 backdrop-blur-lg border-blue-500/40">
               <CardHeader>
-                <CardTitle className="text-white text-lg">Sessioni Weekend</CardTitle>
+                <CardTitle className="text-white text-lg">Sessioni</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
@@ -590,7 +698,7 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
             </Card>
           </div>
 
-          {/* Enhanced Results with Detailed Sectors */}
+          {/* Risultati con Settori Giganti */}
           <div className="lg:col-span-3">
             <Card className="bg-black/60 backdrop-blur-lg border-yellow-500/40">
               <CardHeader>
@@ -612,10 +720,11 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                   </div>
                 ) : (
                   <div className="space-y-2 max-h-96 overflow-y-auto">
-                    {/* Header con info settori */}
+                    {/* Header migliorato */}
                     <div className="grid grid-cols-12 gap-2 p-2 bg-gray-700/20 rounded text-xs font-bold text-gray-400">
                       <div className="col-span-1">POS</div>
-                      <div className="col-span-3">PILOTA</div>
+                      <div className="col-span-2">PILOTA</div>
+                      <div className="col-span-1">UMORE</div>
                       <div className="col-span-2">S1</div>
                       <div className="col-span-2">S2</div> 
                       <div className="col-span-2">S3</div>
@@ -648,7 +757,7 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                         </div>
                         
                         {/* Driver Info */}
-                        <div className="col-span-3">
+                        <div className="col-span-2">
                           <div className="text-white font-bold text-sm">{result.driver}</div>
                           <div className="text-gray-300 text-xs">{result.team}</div>
                           <div className="flex gap-1 mt-1">
@@ -658,29 +767,27 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                             {result.incident && (
                               <Badge variant="destructive" className="text-xs">💥</Badge>
                             )}
-                            {result.issues?.lockup && (
-                              <Badge variant="outline" className="text-xs text-yellow-400">🔒</Badge>
-                            )}
-                            {result.issues?.understeer && (
-                              <Badge variant="outline" className="text-xs text-orange-400">↪️</Badge>
-                            )}
-                            {currentSession === 'q3' && index === 0 && !isSessionRunning && (
-                              <Badge className="bg-yellow-500 text-black font-bold text-xs">🏆</Badge>
-                            )}
-                            {((currentSession === 'q1' || currentSession === 'q2') && index >= displayData.length - 5) && !isSessionRunning && (
-                              <Badge variant="destructive" className="text-xs">❌</Badge>
-                            )}
                           </div>
                         </div>
                         
-                        {/* Sector 1 with detailed time */}
+                        {/* Umore Pilota */}
+                        <div className="col-span-1">
+                          <div className="text-center">
+                            <div className="text-lg">{driverMoods[result.driver]?.emoji || '😐'}</div>
+                            <div className={`text-xs ${driverMoods[result.driver]?.color || 'text-gray-400'}`}>
+                              {driverMoods[result.driver]?.text || 'Neutro'}
+                            </div>
+                          </div>
+                        </div>
+                        
+                        {/* Settore 1 GIGANTE */}
                         <div className="col-span-2">
                           <div className="flex items-center gap-2">
-                            <div className={`w-4 h-4 rounded ${getSectorColor(result.sector1)} border border-white/20 ${
-                              result.currentSector === 1 && result.isRunning ? 'animate-pulse' : ''
+                            <div className={`w-8 h-8 rounded-lg ${getSectorColor(result.sector1)} border-2 border-white/30 shadow-lg ${
+                              result.currentSector === 1 && result.isRunning ? 'animate-pulse shadow-white/50' : ''
                             }`}></div>
                             <div className="text-xs">
-                              <div className="text-white font-mono">{formatSectorTime(result.sector1Time)}</div>
+                              <div className="text-white font-mono font-bold">{formatSectorTime(result.sector1Time)}</div>
                               {result.telemetry?.maxSpeed && (
                                 <div className="text-gray-400">{result.telemetry.maxSpeed.toFixed(0)} km/h</div>
                               )}
@@ -688,14 +795,14 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                           </div>
                         </div>
                         
-                        {/* Sector 2 with detailed time */}
+                        {/* Settore 2 GIGANTE */}
                         <div className="col-span-2">
                           <div className="flex items-center gap-2">
-                            <div className={`w-4 h-4 rounded ${getSectorColor(result.sector2)} border border-white/20 ${
-                              result.currentSector === 2 && result.isRunning ? 'animate-pulse' : ''
+                            <div className={`w-8 h-8 rounded-lg ${getSectorColor(result.sector2)} border-2 border-white/30 shadow-lg ${
+                              result.currentSector === 2 && result.isRunning ? 'animate-pulse shadow-white/50' : ''
                             }`}></div>
                             <div className="text-xs">
-                              <div className="text-white font-mono">{formatSectorTime(result.sector2Time)}</div>
+                              <div className="text-white font-mono font-bold">{formatSectorTime(result.sector2Time)}</div>
                               {result.telemetry?.avgSpeed && (
                                 <div className="text-gray-400">{result.telemetry.avgSpeed.toFixed(0)} km/h</div>
                               )}
@@ -703,14 +810,14 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                           </div>
                         </div>
                         
-                        {/* Sector 3 with detailed time */}
+                        {/* Settore 3 GIGANTE */}
                         <div className="col-span-2">
                           <div className="flex items-center gap-2">
-                            <div className={`w-4 h-4 rounded ${getSectorColor(result.sector3)} border border-white/20 ${
-                              result.currentSector === 3 && result.isRunning ? 'animate-pulse' : ''
+                            <div className={`w-8 h-8 rounded-lg ${getSectorColor(result.sector3)} border-2 border-white/30 shadow-lg ${
+                              result.currentSector === 3 && result.isRunning ? 'animate-pulse shadow-white/50' : ''
                             }`}></div>
                             <div className="text-xs">
-                              <div className="text-white font-mono">{formatSectorTime(result.sector3Time)}</div>
+                              <div className="text-white font-mono font-bold">{formatSectorTime(result.sector3Time)}</div>
                               {result.telemetry?.tyreWear && (
                                 <div className="text-gray-400">Gomme: {result.telemetry.tyreWear.toFixed(1)}%</div>
                               )}
@@ -724,6 +831,13 @@ const WeekendView = ({ gameState, onBackToDashboard, onNavigateToRace }) => {
                             {result.incident ? 'DNF' : formatTime(result.lapTime)}
                           </div>
                           <div className="text-gray-400 text-sm font-mono">{formatGap(result.gap)}</div>
+                          {/* Badges speciali */}
+                          {currentSession === 'q3' && index === 0 && !isSessionRunning && (
+                            <Badge className="bg-yellow-500 text-black font-bold text-xs mt-1">🏆 POLE</Badge>
+                          )}
+                          {((currentSession === 'q1' || currentSession === 'q2') && index >= displayData.length - 5) && !isSessionRunning && (
+                            <Badge variant="destructive" className="text-xs mt-1">❌ ELIMINATO</Badge>
+                          )}
                         </div>
                       </div>
                     ))}
